@@ -1,0 +1,1296 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>BioDetect AI | Diagnóstico Inteligente de Plantas</title>
+  <script src="https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@4.20.0"></script>
+  <style>
+    :root {
+      --bg: #07140d;
+      --panel: rgba(15, 38, 25, 0.86);
+      --panel-2: rgba(18, 48, 31, 0.95);
+      --line: rgba(130, 198, 151, 0.18);
+      --text: #ecfff1;
+      --muted: #b7d5c0;
+      --primary: #58d68d;
+      --primary-2: #2bb673;
+      --danger: #ff7d7d;
+      --warning: #ffd166;
+      --ok: #7ef0a7;
+      --shadow: 0 20px 50px rgba(0, 0, 0, 0.35);
+      --radius: 22px;
+    }
+
+    * { box-sizing: border-box; }
+    html { scroll-behavior: smooth; }
+
+    body {
+      margin: 0;
+      font-family: Inter, Arial, Helvetica, sans-serif;
+      color: var(--text);
+      background:
+        radial-gradient(circle at top right, rgba(88, 214, 141, 0.15), transparent 26%),
+        radial-gradient(circle at left center, rgba(43, 182, 115, 0.10), transparent 20%),
+        linear-gradient(160deg, #06110b, #0b1c13 45%, #07140d 100%);
+      min-height: 100vh;
+    }
+
+    .container {
+      width: min(1180px, calc(100% - 32px));
+      margin: 0 auto;
+    }
+
+    .hero { padding: 34px 0 22px; }
+
+    .topbar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 16px;
+      margin-bottom: 22px;
+      flex-wrap: wrap;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+    }
+
+    .brand-badge {
+      width: 52px;
+      height: 52px;
+      border-radius: 16px;
+      display: grid;
+      place-items: center;
+      background: linear-gradient(135deg, rgba(88, 214, 141, 0.28), rgba(43, 182, 115, 0.10));
+      border: 1px solid rgba(126, 240, 167, 0.22);
+      box-shadow: var(--shadow);
+      font-size: 28px;
+    }
+
+    .brand h1 {
+      margin: 0;
+      font-size: clamp(1.35rem, 1rem + 1.2vw, 2rem);
+      letter-spacing: 0.3px;
+    }
+
+    .brand p {
+      margin: 4px 0 0;
+      color: var(--muted);
+      font-size: 0.95rem;
+    }
+
+    .hero-grid {
+      display: grid;
+      grid-template-columns: 1.15fr 0.85fr;
+      gap: 22px;
+      align-items: stretch;
+    }
+
+    .card {
+      background: var(--panel);
+      backdrop-filter: blur(18px);
+      border: 1px solid var(--line);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow);
+    }
+
+    .intro {
+      padding: 28px;
+      position: relative;
+      overflow: hidden;
+    }
+
+    .intro::after {
+      content: "";
+      position: absolute;
+      inset: auto -60px -80px auto;
+      width: 220px;
+      height: 220px;
+      border-radius: 999px;
+      background: radial-gradient(circle, rgba(88, 214, 141, 0.16), transparent 65%);
+      pointer-events: none;
+    }
+
+    .eyebrow {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 8px 12px;
+      border: 1px solid rgba(126, 240, 167, 0.20);
+      border-radius: 999px;
+      color: #dffff0;
+      background: rgba(88, 214, 141, 0.08);
+      font-size: 0.88rem;
+      margin-bottom: 16px;
+    }
+
+    .intro h2 {
+      margin: 0 0 12px;
+      font-size: clamp(1.8rem, 1.2rem + 2vw, 3rem);
+      line-height: 1.1;
+      max-width: 720px;
+    }
+
+    .intro p {
+      margin: 0;
+      color: var(--muted);
+      font-size: 1rem;
+      line-height: 1.7;
+      max-width: 760px;
+    }
+
+    .stats {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 14px;
+      margin-top: 22px;
+    }
+
+    .stat {
+      padding: 16px;
+      background: rgba(255, 255, 255, 0.03);
+      border: 1px solid rgba(255, 255, 255, 0.05);
+      border-radius: 18px;
+    }
+
+    .stat strong {
+      display: block;
+      font-size: 1.25rem;
+      margin-bottom: 6px;
+    }
+
+    .stat span {
+      color: var(--muted);
+      font-size: 0.92rem;
+      line-height: 1.4;
+    }
+
+    .status-card {
+      padding: 24px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+      justify-content: center;
+      background: linear-gradient(180deg, rgba(14, 34, 22, 0.94), rgba(11, 28, 18, 0.96));
+    }
+
+    .status-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      width: fit-content;
+      padding: 8px 12px;
+      border-radius: 999px;
+      font-size: 0.9rem;
+      border: 1px solid rgba(126, 240, 167, 0.18);
+      background: rgba(88, 214, 141, 0.08);
+      color: #dbffea;
+    }
+
+    .status-card h3 {
+      margin: 0;
+      font-size: 1.35rem;
+    }
+
+    .status-card p {
+      margin: 0;
+      color: var(--muted);
+      line-height: 1.65;
+    }
+
+    .layout {
+      display: grid;
+      grid-template-columns: 1.1fr 0.9fr;
+      gap: 22px;
+      padding: 18px 0 34px;
+    }
+
+    .panel { padding: 22px; }
+
+    .panel h3 {
+      margin: 0 0 8px;
+      font-size: 1.3rem;
+    }
+
+    .panel-sub {
+      margin: 0 0 18px;
+      color: var(--muted);
+      line-height: 1.6;
+    }
+
+    .dropzone {
+      position: relative;
+      border: 1.5px dashed rgba(126, 240, 167, 0.28);
+      border-radius: 22px;
+      padding: 22px;
+      background: linear-gradient(180deg, rgba(255, 255, 255, 0.02), rgba(255, 255, 255, 0.01));
+      transition: 0.25s ease;
+      cursor: pointer;
+      min-height: 240px;
+      display: grid;
+      place-items: center;
+      overflow: hidden;
+    }
+
+    .dropzone.dragover {
+      border-color: rgba(126, 240, 167, 0.70);
+      background: rgba(88, 214, 141, 0.08);
+      transform: translateY(-1px);
+    }
+
+    .dropzone input {
+      position: absolute;
+      inset: 0;
+      opacity: 0;
+      cursor: pointer;
+    }
+
+    .upload-content {
+      text-align: center;
+      max-width: 520px;
+      padding: 14px;
+    }
+
+    .upload-icon {
+      font-size: 2.5rem;
+      margin-bottom: 10px;
+    }
+
+    .upload-content h4 {
+      margin: 0 0 10px;
+      font-size: 1.2rem;
+    }
+
+    .upload-content p {
+      margin: 0;
+      color: var(--muted);
+      line-height: 1.6;
+    }
+
+    .preview-wrap {
+      display: none;
+      gap: 16px;
+      align-items: start;
+      width: 100%;
+    }
+
+    .preview-wrap.active {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) 240px;
+    }
+
+    .preview-box {
+      background: rgba(0, 0, 0, 0.18);
+      border: 1px solid rgba(255, 255, 255, 0.06);
+      border-radius: 18px;
+      overflow: hidden;
+      min-height: 260px;
+      display: grid;
+      place-items: center;
+    }
+
+    .preview-box img {
+      display: block;
+      width: 100%;
+      height: auto;
+      max-height: 500px;
+      object-fit: contain;
+      background: #06110b;
+    }
+
+    .file-meta {
+      padding: 14px;
+      border-radius: 18px;
+      background: rgba(255, 255, 255, 0.03);
+      border: 1px solid rgba(255, 255, 255, 0.05);
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      min-width: 0;
+    }
+
+    .file-meta strong {
+      font-size: 0.98rem;
+    }
+
+    .meta-item {
+      padding: 10px 12px;
+      border-radius: 14px;
+      background: rgba(255, 255, 255, 0.03);
+      color: var(--muted);
+      font-size: 0.92rem;
+      word-break: break-word;
+    }
+
+    label {
+      display: block;
+      margin: 18px 0 8px;
+      font-weight: 600;
+      font-size: 0.95rem;
+    }
+
+    textarea,
+    select,
+    input[type="text"] {
+      width: 100%;
+      background: rgba(255, 255, 255, 0.03);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      color: var(--text);
+      border-radius: 16px;
+      padding: 14px 15px;
+      outline: none;
+      font-size: 0.97rem;
+      transition: border-color 0.2s ease, box-shadow 0.2s ease;
+    }
+
+    textarea:focus,
+    select:focus,
+    input[type="text"]:focus {
+      border-color: rgba(126, 240, 167, 0.55);
+      box-shadow: 0 0 0 4px rgba(88, 214, 141, 0.10);
+    }
+
+    textarea {
+      min-height: 110px;
+      resize: vertical;
+      line-height: 1.6;
+    }
+
+    .controls {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 14px;
+      margin-top: 10px;
+    }
+
+    .actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px;
+      margin-top: 18px;
+    }
+
+    button {
+      border: none;
+      cursor: pointer;
+      border-radius: 16px;
+      padding: 14px 18px;
+      font-weight: 700;
+      font-size: 0.96rem;
+      transition: transform 0.15s ease, opacity 0.2s ease, box-shadow 0.2s ease;
+    }
+
+    button:hover { transform: translateY(-1px); }
+    button:disabled { opacity: 0.55; cursor: not-allowed; transform: none; }
+
+    .btn-primary {
+      background: linear-gradient(135deg, var(--primary), var(--primary-2));
+      color: #052212;
+      box-shadow: 0 18px 34px rgba(43, 182, 115, 0.24);
+    }
+
+    .btn-secondary {
+      background: rgba(255, 255, 255, 0.05);
+      color: var(--text);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+    }
+
+    .info-grid {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 16px;
+    }
+
+    .system-box,
+    .result-box,
+    .details-box,
+    .guide-box {
+      padding: 18px;
+      border-radius: 20px;
+      background: var(--panel-2);
+      border: 1px solid rgba(255, 255, 255, 0.05);
+    }
+
+    .system-box h4,
+    .result-box h4,
+    .details-box h4,
+    .guide-box h4 {
+      margin: 0 0 10px;
+      font-size: 1.08rem;
+    }
+
+    .system-box p,
+    .result-box p,
+    .details-box p,
+    .guide-box p,
+    .guide-box li {
+      color: var(--muted);
+      line-height: 1.65;
+    }
+
+    .system-row {
+      display: flex;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 12px 0;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+      font-size: 0.94rem;
+    }
+
+    .system-row:last-child { border-bottom: none; }
+
+    .tag {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 8px 12px;
+      border-radius: 999px;
+      font-size: 0.88rem;
+      border: 1px solid rgba(255, 255, 255, 0.06);
+      background: rgba(255, 255, 255, 0.04);
+    }
+
+    .result-header {
+      display: flex;
+      justify-content: space-between;
+      gap: 12px;
+      align-items: center;
+      flex-wrap: wrap;
+      margin-bottom: 12px;
+    }
+
+    .result-main {
+      padding: 16px;
+      border-radius: 18px;
+      background: rgba(255, 255, 255, 0.03);
+      border: 1px solid rgba(255, 255, 255, 0.05);
+      margin-bottom: 14px;
+    }
+
+    .result-main h5 {
+      margin: 0 0 6px;
+      font-size: 1.2rem;
+    }
+
+    .confidence {
+      font-size: 0.94rem;
+      color: var(--muted);
+      margin-bottom: 12px;
+    }
+
+    .bars {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      margin-top: 12px;
+    }
+
+    .bar-item {
+      display: grid;
+      grid-template-columns: 240px 1fr 68px;
+      gap: 10px;
+      align-items: center;
+      font-size: 0.92rem;
+    }
+
+    .bar-track {
+      width: 100%;
+      height: 12px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.06);
+      overflow: hidden;
+      border: 1px solid rgba(255, 255, 255, 0.04);
+    }
+
+    .bar-fill {
+      height: 100%;
+      border-radius: inherit;
+      background: linear-gradient(90deg, rgba(126, 240, 167, 0.75), rgba(43, 182, 115, 1));
+      width: 0%;
+      transition: width 0.5s ease;
+    }
+
+    .diagnosis {
+      display: grid;
+      gap: 10px;
+      margin-top: 14px;
+    }
+
+    .diagnosis-card {
+      padding: 14px;
+      border-radius: 16px;
+      background: rgba(255, 255, 255, 0.03);
+      border: 1px solid rgba(255, 255, 255, 0.05);
+    }
+
+    .diagnosis-card strong {
+      display: block;
+      margin-bottom: 6px;
+    }
+
+    .muted { color: var(--muted); }
+
+    .footer-note { padding: 0 0 34px; }
+
+    .footer-note .card {
+      padding: 18px 22px;
+      color: var(--muted);
+      line-height: 1.7;
+    }
+
+    .small { font-size: 0.9rem; }
+
+    @media (max-width: 980px) {
+      .hero-grid,
+      .layout,
+      .preview-wrap.active {
+        grid-template-columns: 1fr;
+      }
+
+      .stats { grid-template-columns: 1fr; }
+      .controls { grid-template-columns: 1fr; }
+      .bar-item { grid-template-columns: 140px 1fr 58px; }
+    }
+
+    @media (max-width: 560px) {
+      .container { width: min(100% - 20px, 1180px); }
+      .intro, .panel, .status-card { padding: 18px; }
+      .dropzone { padding: 14px; min-height: 220px; }
+      .bar-item { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+  <header class="hero">
+    <div class="container">
+      <div class="topbar">
+        <div class="brand">
+          <div class="brand-badge">🌿</div>
+          <div>
+            <h1>BioDetect AI</h1>
+            <p>Plataforma visual para triagem inteligente de saúde vegetal</p>
+          </div>
+        </div>
+      </div>
+
+      <div class="hero-grid">
+        <section class="intro card">
+          <div class="eyebrow">🔬 Projeto de Ciências</div>
+          <h2>Envie uma foto da planta, descreva os sintomas e receba uma análise visual organizada.</h2>
+          <p>
+            O sistema apresenta o nome provável da doença, porcentagem de confiança, descrição técnica,
+            sinais mais comuns e orientação inicial de cuidado para milho e feijão.
+          </p>
+
+          <div class="stats">
+            <div class="stat">
+              <strong>Qualidade preservada</strong>
+              <span>A imagem é exibida sem compressão forçada no navegador, mantendo a visualização fiel ao arquivo enviado.</span>
+            </div>
+            <div class="stat">
+              <strong>Compatível com celular</strong>
+              <span>Funciona em Android e iPhone no navegador, com interface preparada para uso em feira de ciências.</span>
+            </div>
+            <div class="stat">
+              <strong>Laudo organizado</strong>
+              <span>Resultado com probabilidades, descrição técnica e recomendações iniciais de manejo e observação.</span>
+            </div>
+          </div>
+        </section>
+
+        <aside class="status-card card">
+          <span class="status-pill" id="modelPill">🌿 Sistema inteligente ativo</span>
+          <h3 id="modelTitle">Análise visual fitossanitária</h3>
+          <p id="modelDescription">
+            Envie a imagem da planta e receba uma triagem organizada com nome provável do problema,
+            descrição técnica, sinais observáveis e orientação inicial de cuidado.
+          </p>
+          <div class="system-row"><span>Motor visual</span><strong id="engineName">TensorFlow.js</strong></div>
+          <div class="system-row"><span>Status do sistema</span><strong id="modelStatusText">Preparando</strong></div>
+          <div class="system-row"><span>Modo atual</span><strong id="modeText">Triagem inteligente</strong></div>
+        </aside>
+      </div>
+    </div>
+  </header>
+
+  <main class="container">
+    <section class="layout">
+      <section class="panel card">
+        <h3>Enviar imagem da planta</h3>
+        <p class="panel-sub">
+          Selecione ou arraste uma foto nítida da folha, caule ou parte afetada. Depois informe o nome da planta e descreva o que você observou: manchas, amarelecimento, perfurações, mofo, ressecamento, lagartas, deformação ou atraso no crescimento.
+        </p>
+
+        <div class="dropzone" id="dropzone">
+          <input id="imageInput" type="file" accept="image/*" />
+          <div class="upload-content" id="uploadContent">
+            <div class="upload-icon">📷</div>
+            <h4>Clique para enviar ou arraste a imagem aqui</h4>
+            <p>Arquivos JPG, PNG, WEBP e similares. Para melhores resultados, use foto bem iluminada, foco nítido e área afetada visível.</p>
+          </div>
+
+          <div class="preview-wrap" id="previewWrap">
+            <div class="preview-box">
+              <img id="previewImage" alt="Pré-visualização da planta enviada" />
+            </div>
+            <div class="file-meta">
+              <strong>Dados da imagem</strong>
+              <div class="meta-item" id="fileName">Arquivo: —</div>
+              <div class="meta-item" id="fileSize">Tamanho: —</div>
+              <div class="meta-item" id="fileDim">Dimensões: —</div>
+              <div class="meta-item" id="fileType">Formato: —</div>
+            </div>
+          </div>
+        </div>
+
+        <label for="plantName">Nome da planta</label>
+        <input id="plantName" type="text" placeholder="Ex.: milho, feijão, tomate, pimentão, alface" />
+
+        <div class="controls">
+          <div>
+            <label for="capturePart">Parte observada</label>
+            <select id="capturePart">
+              <option value="Folha">Folha</option>
+              <option value="Caule">Caule</option>
+              <option value="Fruto">Fruto</option>
+              <option value="Raiz">Raiz</option>
+              <option value="Planta inteira">Planta inteira</option>
+            </select>
+          </div>
+          <div>
+            <label for="analysisGoal">Objetivo da análise</label>
+            <select id="analysisGoal">
+              <option value="Triagem geral">Triagem geral</option>
+              <option value="Verificar doença">Verificar doença</option>
+              <option value="Verificar praga">Verificar praga</option>
+              <option value="Avaliar se está saudável">Avaliar se está saudável</option>
+            </select>
+          </div>
+        </div>
+
+        <label for="symptoms">Descrição cuidadosa da planta</label>
+        <textarea id="symptoms" placeholder="Ex.: folhas com manchas marrons circulares, bordas secas, pontos amarelados e crescimento mais lento nos últimos dias. A face inferior apresenta pequenas estruturas esbranquiçadas."></textarea>
+
+        <div class="actions">
+          <button class="btn-primary" id="analyzeBtn">Analisar planta</button>
+          <button class="btn-secondary" id="clearBtn">Limpar dados</button>
+        </div>
+      </section>
+
+      <section class="info-grid">
+        <div class="system-box card">
+          <h4>Sistema de análise</h4>
+          <div class="system-row"><span>Imagem enviada</span><strong id="systemImageStatus">Nenhuma</strong></div>
+          <div class="system-row"><span>Descrição textual</span><strong id="systemTextStatus">Não preenchida</strong></div>
+          <div class="system-row"><span>Pronto para análise</span><strong id="systemReadyStatus">Não</strong></div>
+        </div>
+
+        <div class="result-box card" id="resultBox">
+          <div class="result-header">
+            <h4>Resultado da triagem</h4>
+            <span class="tag" id="resultTag">Aguardando envio</span>
+          </div>
+
+          <div class="result-main">
+            <h5 id="resultTitle">Nenhuma análise realizada</h5>
+            <div class="confidence" id="resultConfidence">Envie uma imagem e clique em “Analisar planta”.</div>
+            <p id="resultSummary" class="muted">
+              O sistema exibirá aqui o nome provável da doença ou condição detectada, junto com um resumo da observação visual.
+            </p>
+          </div>
+
+          <div class="bars" id="barsContainer"></div>
+
+          <div class="diagnosis" id="diagnosisCards">
+            <div class="diagnosis-card">
+              <strong>Descrição inicial</strong>
+              <span class="muted">A descrição técnica da planta analisada aparecerá aqui após o processamento.</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="details-box card">
+          <h4>Boas práticas para a foto</h4>
+          <p>
+            Para reduzir erros, fotografe a região afetada com luz uniforme, sem tremor, sem excesso de sombra e com foco bem definido. Se possível, capture tanto a área doente quanto partes saudáveis próximas para comparação visual.
+          </p>
+          <p>
+            Quanto mais nítida a foto, melhor o desempenho do modelo. Este site não reduz propositalmente a qualidade visual da imagem enviada para a pré-visualização.
+          </p>
+        </div>
+
+        <div class="guide-box card">
+          <h4>Interpretação da análise</h4>
+          <p>
+            O resultado é apresentado de forma técnica e visual, destacando o tipo do problema identificado, o nome provável da doença ou praga, a descrição de como esse quadro costuma se manifestar e uma orientação inicial de cuidado para a planta analisada.
+          </p>
+          <ol class="small">
+            <li>Envie uma imagem nítida da parte afetada.</li>
+            <li>Informe o nome da planta e descreva os sintomas observados.</li>
+            <li>Leia o nome provável do problema e as porcentagens exibidas.</li>
+            <li>Use a análise como apoio visual inicial para o seu projeto.</li>
+          </ol>
+        </div>
+      </section>
+    </section>
+
+    <section class="footer-note">
+      <div class="card small">
+        <strong>Observação importante:</strong> este site foi construído para ser profissional, mas nunca para substituir um profissional da área.
+      </div>
+    </section>
+  </main>
+
+  <script>
+    const MODEL_URL = "./model.json";
+    const LABELS_URL = "./metadata.json";
+    const DEFAULT_LABELS = ["MS", "MFC", "MMFC", "MM", "MNLM", "MR", "MVEM", "FS", "FA", "FFF", "FMAF", "FVM"];
+
+    const imageInput = document.getElementById("imageInput");
+    const dropzone = document.getElementById("dropzone");
+    const uploadContent = document.getElementById("uploadContent");
+    const previewWrap = document.getElementById("previewWrap");
+    const previewImage = document.getElementById("previewImage");
+    const plantName = document.getElementById("plantName");
+    const symptoms = document.getElementById("symptoms");
+    const capturePart = document.getElementById("capturePart");
+    const analysisGoal = document.getElementById("analysisGoal");
+    const analyzeBtn = document.getElementById("analyzeBtn");
+    const clearBtn = document.getElementById("clearBtn");
+
+    const fileName = document.getElementById("fileName");
+    const fileSize = document.getElementById("fileSize");
+    const fileDim = document.getElementById("fileDim");
+    const fileType = document.getElementById("fileType");
+
+    const modelPill = document.getElementById("modelPill");
+    const modelTitle = document.getElementById("modelTitle");
+    const modelDescription = document.getElementById("modelDescription");
+    const modelStatusText = document.getElementById("modelStatusText");
+    const modeText = document.getElementById("modeText");
+
+    const systemImageStatus = document.getElementById("systemImageStatus");
+    const systemTextStatus = document.getElementById("systemTextStatus");
+    const systemReadyStatus = document.getElementById("systemReadyStatus");
+
+    const resultTag = document.getElementById("resultTag");
+    const resultTitle = document.getElementById("resultTitle");
+    const resultConfidence = document.getElementById("resultConfidence");
+    const resultSummary = document.getElementById("resultSummary");
+    const barsContainer = document.getElementById("barsContainer");
+    const diagnosisCards = document.getElementById("diagnosisCards");
+
+    let model = null;
+    let currentFile = null;
+    let currentImageURL = null;
+    let labels = [...DEFAULT_LABELS];
+
+    const diseaseKnowledge = {
+      MS: {
+        type: "Condição saudável",
+        diseaseName: "Milho saudável",
+        title: "Milho sem sinais de doença",
+        description: "A planta de milho apresenta coloração uniforme, ausência de lesões necróticas relevantes e desenvolvimento foliar visualmente normal.",
+        symptoms: "Folhas verdes, crescimento uniforme e ausência de manchas ou lesões importantes.",
+        care: "Manter irrigação equilibrada, nutrição adequada do solo e monitoramento preventivo contra pragas e doenças."
+      },
+      MFC: {
+        type: "Doença fúngica",
+        diseaseName: "Ferrugem comum do milho",
+        title: "Ferrugem do milho",
+        description: "Doença que provoca pequenas pústulas marrons ou alaranjadas nas folhas, reduzindo a capacidade fotossintética da planta.",
+        symptoms: "Pequenos pontos ou pústulas alaranjadas ou marrons nas folhas.",
+        care: "Monitorar a lavoura, utilizar cultivares resistentes e aplicar manejo fitossanitário quando necessário."
+      },
+      MMFC: {
+        type: "Doença fúngica",
+        diseaseName: "Mancha foliar cinzenta do milho",
+        title: "Mancha foliar cinzenta",
+        description: "Doença que gera lesões alongadas de coloração cinza nas folhas do milho, reduzindo a área fotossintética útil.",
+        symptoms: "Manchas alongadas cinza ou marrons nas folhas.",
+        care: "Melhorar a ventilação da plantação e aplicar controle fungicida quando necessário."
+      },
+      MM: {
+        type: "Doença fúngica",
+        diseaseName: "Míldio do milho",
+        title: "Míldio",
+        description: "Doença que pode causar descoloração das folhas e crescimento anormal da planta.",
+        symptoms: "Faixas amareladas nas folhas e crescimento irregular.",
+        care: "Usar sementes certificadas e manejo adequado da umidade."
+      },
+      MNLM: {
+        type: "Doença viral",
+        diseaseName: "Necrose letal do milho",
+        title: "Necrose letal do milho",
+        description: "Doença grave que provoca necrose rápida, redução intensa do vigor e morte da planta em casos severos.",
+        symptoms: "Amarelecimento intenso seguido de necrose e morte da planta.",
+        care: "Controle de vetores, eliminação de plantas infectadas e uso de variedades resistentes."
+      },
+      MR: {
+        type: "Doença fúngica",
+        diseaseName: "Requeima do milho",
+        title: "Requeima",
+        description: "Doença que provoca manchas grandes e necrosadas nas folhas, reduzindo o desenvolvimento da planta.",
+        symptoms: "Grandes manchas marrons ou necrosadas nas folhas.",
+        care: "Monitorar a plantação e aplicar manejo fitossanitário adequado."
+      },
+      MVEM: {
+        type: "Doença viral",
+        diseaseName: "Vírus estriado do milho",
+        title: "Virose do milho",
+        description: "Doença viral associada a estrias claras nas folhas e atraso no crescimento do milho.",
+        symptoms: "Estrias claras nas folhas e redução no vigor da planta.",
+        care: "Controle de insetos vetores e uso de sementes certificadas."
+      },
+      FS: {
+        type: "Condição saudável",
+        diseaseName: "Feijão saudável",
+        title: "Feijoeiro saudável",
+        description: "Planta de feijão sem sinais aparentes de doença ou praga na imagem analisada.",
+        symptoms: "Folhas verdes, crescimento normal e ausência de manchas importantes.",
+        care: "Manter nutrição equilibrada e monitoramento regular da lavoura."
+      },
+      FA: {
+        type: "Doença fúngica",
+        diseaseName: "Antracnose do feijoeiro",
+        title: "Antracnose",
+        description: "Doença que provoca lesões escuras nas folhas, hastes e vagens do feijão.",
+        symptoms: "Manchas escuras nas folhas e vagens.",
+        care: "Uso de sementes tratadas, rotação de culturas e controle fungicida quando necessário."
+      },
+      FFF: {
+        type: "Doença fúngica",
+        diseaseName: "Ferrugem do feijoeiro",
+        title: "Ferrugem do feijão",
+        description: "Doença que provoca pequenas pústulas marrons ou ferruginosas nas folhas do feijão.",
+        symptoms: "Pontos marrons ou ferruginosos nas folhas.",
+        care: "Monitoramento constante e aplicação de fungicidas quando necessário."
+      },
+      FMAF: {
+        type: "Doença fúngica",
+        diseaseName: "Mancha angular da folha do feijão",
+        title: "Mancha angular",
+        description: "Doença comum em feijoeiros que provoca manchas angulares nas folhas e prejudica o vigor da planta.",
+        symptoms: "Manchas marrons angulares nas folhas.",
+        care: "Evitar excesso de umidade e aplicar manejo fitossanitário adequado."
+      },
+      FVM: {
+        type: "Doença viral",
+        diseaseName: "Vírus do mosaico do feijão",
+        title: "Mosaico do feijão",
+        description: "Doença viral que provoca manchas claras e escuras nas folhas, formando padrão de mosaico.",
+        symptoms: "Folhas deformadas com manchas em mosaico.",
+        care: "Controle de insetos vetores e eliminação de plantas infectadas."
+      },
+      DESCONHECIDO: {
+        type: "Triagem visual",
+        diseaseName: "Classe não reconhecida",
+        title: "Classe não reconhecida",
+        description: "O modelo retornou uma classe que ainda não foi catalogada na interface do site.",
+        symptoms: "Sem descrição cadastrada.",
+        care: "Atualize o mapeamento das classes no HTML ou no arquivo labels do modelo."
+      }
+    };
+
+    function updateSystemReadiness() {
+      const hasImage = Boolean(currentFile);
+      const hasText = symptoms.value.trim().length > 6 || plantName.value.trim().length > 0;
+
+      systemImageStatus.textContent = hasImage ? "Carregada" : "Nenhuma";
+      systemTextStatus.textContent = hasText ? "Preenchida" : "Não preenchida";
+      systemReadyStatus.textContent = hasImage ? "Sim" : "Não";
+    }
+
+    function bytesToSize(bytes) {
+      if (!bytes && bytes !== 0) return "—";
+      const sizes = ["Bytes", "KB", "MB", "GB"];
+      if (bytes === 0) return "0 Byte";
+      const i = Math.floor(Math.log(bytes) / Math.log(1024));
+      return `${(bytes / Math.pow(1024, i)).toFixed(2)} ${sizes[i]}`;
+    }
+
+    function prettifyLabel(label) {
+      if (!label) return "Classe não identificada";
+      return String(label)
+        .replace(/[_-]+/g, " ")
+        .replace(/\s+/g, " ")
+        .trim()
+        .replace(/\b\w/g, (s) => s.toUpperCase());
+    }
+
+    function normalizeKey(label) {
+      const clean = String(label || "").trim().toUpperCase();
+      if (diseaseKnowledge[clean]) return clean;
+      return "DESCONHECIDO";
+    }
+
+    function setModelUI(state, detail = "") {
+      if (state === "ready") {
+        modelPill.textContent = "🌿 Sistema inteligente ativo";
+        modelTitle.textContent = "Análise visual fitossanitária";
+        modelDescription.textContent = "A plataforma está pronta para interpretar a imagem enviada e organizar o resultado em uma triagem visual clara, técnica e profissional.";
+        modelStatusText.textContent = "Pronto para análise";
+        modeText.textContent = "Triagem inteligente";
+        return;
+      }
+
+      if (state === "fallback") {
+        modelPill.textContent = "🌿 Plataforma preparada";
+        modelTitle.textContent = "Análise visual fitossanitária";
+        modelDescription.textContent = detail || "A interface permanece pronta para uso e apresentação, mas o modelo não pôde ser carregado agora.";
+        modelStatusText.textContent = "Modo de apresentação";
+        modeText.textContent = "Triagem visual";
+        return;
+      }
+
+      modelPill.textContent = "🌿 Iniciando sistema";
+      modelTitle.textContent = "Análise visual fitossanitária";
+      modelDescription.textContent = "Preparando a plataforma para receber a imagem da planta e organizar o resultado da triagem visual.";
+      modelStatusText.textContent = "Preparando";
+      modeText.textContent = "Inicialização";
+    }
+
+    async function fetchTextSafe(url) {
+      const response = await fetch(url, { cache: "no-store" });
+      const text = await response.text();
+      return { response, text };
+    }
+
+    async function validateModelUrl(url) {
+      const { response, text } = await fetchTextSafe(url);
+
+      if (!response.ok) {
+        throw new Error(`Não foi possível acessar o modelo (${response.status}).`);
+      }
+
+      const trimmed = text.trim();
+      const contentType = response.headers.get("content-type") || "";
+      const looksLikeHtml = trimmed.startsWith("<!DOCTYPE html") || trimmed.startsWith("<html") || contentType.includes("text/html");
+      const looksLikeJson = trimmed.startsWith("{") || trimmed.startsWith("[") || contentType.includes("application/json") || contentType.includes("text/plain");
+
+      if (looksLikeHtml) {
+        throw new Error("O caminho do modelo retornou uma página HTML em vez de model.json. Verifique o caminho do arquivo.");
+      }
+
+      if (!looksLikeJson) {
+        throw new Error("O arquivo encontrado no caminho do modelo não parece ser um JSON válido.");
+      }
+
+      JSON.parse(trimmed);
+      return true;
+    }
+
+    async function tryLoadLabels() {
+      try {
+        const { response, text } = await fetchTextSafe(LABELS_URL);
+        if (!response.ok) return;
+
+        const parsed = JSON.parse(text);
+
+        if (Array.isArray(parsed) && parsed.length > 0) {
+          labels = parsed.map((item) => String(item).trim()).filter(Boolean);
+          return;
+        }
+
+        if (Array.isArray(parsed.labels) && parsed.labels.length > 0) {
+          labels = parsed.labels.map((item) => String(item).trim()).filter(Boolean);
+          return;
+        }
+
+        if (Array.isArray(parsed.classes) && parsed.classes.length > 0) {
+          labels = parsed.classes.map((item) => String(item).trim()).filter(Boolean);
+          return;
+        }
+      } catch (error) {
+        console.warn("metadata.json não carregado corretamente, usando rótulos padrão.", error);
+      }
+    }
+
+    async function tryLoadModel() {
+      try {
+        setModelUI("loading");
+        await validateModelUrl(MODEL_URL);
+        await tryLoadLabels();
+        model = await tf.loadLayersModel(MODEL_URL, { strict: false });
+
+        const outputSize = Number(model?.outputs?.[0]?.shape?.at(-1)) || 0;
+        if (!labels.length) {
+          labels = inferLabelsFromOutput(outputSize);
+        } else if (outputSize > 0 && labels.length !== outputSize) {
+          labels = inferLabelsFromOutput(outputSize);
+        }
+
+        setModelUI("ready");
+      } catch (error) {
+        console.warn("Modelo não carregado:", error);
+        model = null;
+        labels = [...DEFAULT_LABELS];
+        setModelUI("fallback", error.message);
+      }
+    }
+
+    function inferLabelsFromOutput(outputSize) {
+      if (outputSize > 0 && outputSize <= DEFAULT_LABELS.length) {
+        return DEFAULT_LABELS.slice(0, outputSize);
+      }
+      return Array.from({ length: outputSize }, (_, i) => `CLASSE_${i + 1}`);
+    }
+
+    function renderPreview(file) {
+      if (currentImageURL) URL.revokeObjectURL(currentImageURL);
+      currentImageURL = URL.createObjectURL(file);
+      previewImage.src = currentImageURL;
+      uploadContent.style.display = "none";
+      previewWrap.classList.add("active");
+
+      fileName.textContent = `Arquivo: ${file.name}`;
+      fileSize.textContent = `Tamanho: ${bytesToSize(file.size)}`;
+      fileType.textContent = `Formato: ${file.type || "desconhecido"}`;
+      fileDim.textContent = "Dimensões: lendo...";
+
+      const tempImg = new Image();
+      tempImg.onload = () => {
+        fileDim.textContent = `Dimensões: ${tempImg.naturalWidth} × ${tempImg.naturalHeight}px`;
+      };
+      tempImg.src = currentImageURL;
+    }
+
+    function handleFile(file) {
+      if (!file || !file.type.startsWith("image/")) return;
+      currentFile = file;
+      renderPreview(file);
+      updateSystemReadiness();
+      resultTag.textContent = "Imagem pronta";
+    }
+
+    imageInput.addEventListener("change", (event) => {
+      const file = event.target.files?.[0];
+      if (file) handleFile(file);
+    });
+
+    [plantName, symptoms].forEach((element) => {
+      element.addEventListener("input", updateSystemReadiness);
+    });
+
+    dropzone.addEventListener("dragover", (event) => {
+      event.preventDefault();
+      dropzone.classList.add("dragover");
+    });
+
+    dropzone.addEventListener("dragleave", () => {
+      dropzone.classList.remove("dragover");
+    });
+
+    dropzone.addEventListener("drop", (event) => {
+      event.preventDefault();
+      dropzone.classList.remove("dragover");
+      const file = event.dataTransfer.files?.[0];
+      if (file) handleFile(file);
+    });
+
+    function renderBars(predictions) {
+      barsContainer.innerHTML = "";
+      predictions.forEach((item) => {
+        const key = normalizeKey(item.label);
+        const diseaseName = diseaseKnowledge[key]?.diseaseName || prettifyLabel(item.label);
+
+        const row = document.createElement("div");
+        row.className = "bar-item";
+        row.innerHTML = `
+          <div>${diseaseName}</div>
+          <div class="bar-track"><div class="bar-fill" style="width:${item.prob}%"></div></div>
+          <div>${item.prob.toFixed(1)}%</div>
+        `;
+        barsContainer.appendChild(row);
+      });
+    }
+
+    function renderDiagnosis(topLabel, confidence) {
+      const key = normalizeKey(topLabel);
+      const info = diseaseKnowledge[key] || diseaseKnowledge.DESCONHECIDO;
+      const userPlant = plantName.value.trim() || "planta analisada";
+      const userSymptoms = symptoms.value.trim();
+      const userPart = capturePart.value;
+
+      diagnosisCards.innerHTML = `
+        <div class="diagnosis-card">
+          <strong>Tipo identificado</strong>
+          <span class="muted">${info.type}</span>
+        </div>
+        <div class="diagnosis-card">
+          <strong>Nome provável</strong>
+          <span class="muted">${info.diseaseName}</span>
+        </div>
+        <div class="diagnosis-card">
+          <strong>Descrição técnica</strong>
+          <span class="muted">A análise visual sugere que a ${userPlant} enviada, com foco principal em ${userPart.toLowerCase()}, apresenta padrão compatível com <strong>${info.title.toLowerCase()}</strong>. ${info.description}</span>
+        </div>
+        <div class="diagnosis-card">
+          <strong>Como esse quadro costuma aparecer</strong>
+          <span class="muted">${info.symptoms}</span>
+        </div>
+        <div class="diagnosis-card">
+          <strong>Como cuidar inicialmente</strong>
+          <span class="muted">${info.care}</span>
+        </div>
+        <div class="diagnosis-card">
+          <strong>Observação enviada pelo usuário</strong>
+          <span class="muted">${userSymptoms ? userSymptoms : "Nenhuma descrição adicional foi informada."}</span>
+        </div>
+        <div class="diagnosis-card">
+          <strong>Nível de confiança</strong>
+          <span class="muted">A confiança estimada para a classe principal foi de <strong>${confidence.toFixed(1)}%</strong>. Em classificação visual, isso representa uma triagem inicial e não substitui validação agronômica.</span>
+        </div>
+      `;
+    }
+
+    async function preprocessImage(imgElement) {
+      const targetSize = 224;
+      return tf.tidy(() => {
+        const tensor = tf.browser.fromPixels(imgElement).toFloat();
+        const resized = tf.image.resizeBilinear(tensor, [targetSize, targetSize], true);
+        const normalized = resized.div(255.0);
+        return normalized.expandDims(0);
+      });
+    }
+
+    function softmaxArray(arr) {
+      const max = Math.max(...arr);
+      const exps = arr.map((value) => Math.exp(value - max));
+      const sum = exps.reduce((acc, value) => acc + value, 0);
+      return exps.map((value) => value / sum);
+    }
+
+    async function runAnalysis() {
+      if (!currentFile || !previewImage.src) {
+        alert("Envie uma imagem da planta antes de analisar.");
+        return;
+      }
+
+      analyzeBtn.disabled = true;
+      analyzeBtn.textContent = "Analisando...";
+      resultTag.textContent = "Processando";
+      resultTitle.textContent = "Executando triagem visual";
+      resultConfidence.textContent = "O sistema está preparando a leitura da imagem.";
+      resultSummary.textContent = "Aguarde enquanto a foto é processada e a predição é organizada.";
+      barsContainer.innerHTML = "";
+
+      try {
+        if (!model) {
+          resultTag.textContent = "Sem modelo";
+          resultTitle.textContent = "Modelo de IA não conectado";
+          resultConfidence.textContent = "A interface está pronta, mas a leitura automática depende do modelo do projeto.";
+          resultSummary.textContent = "Confirme se ./model.json existe, se o caminho do modelo está correto e se o site já foi publicado corretamente.";
+          diagnosisCards.innerHTML = `
+            <div class="diagnosis-card">
+              <strong>Sistema de análise</strong>
+              <span class="muted">A interface profissional está pronta para uso, mas a classificação visual depende da conexão do modelo do projeto.</span>
+            </div>
+            <div class="diagnosis-card">
+              <strong>Dica de correção</strong>
+              <span class="muted">Se aparecer erro com símbolo “&lt;”, normalmente o navegador recebeu uma página HTML no lugar de model.json.</span>
+            </div>
+          `;
+          return;
+        }
+
+        const inputTensor = await preprocessImage(previewImage);
+        const output = model.predict(inputTensor);
+        const raw = Array.from(await output.data());
+        inputTensor.dispose();
+        if (typeof output.dispose === "function") output.dispose();
+
+        const probs = raw.every((value) => value >= 0 && value <= 1) ? raw : softmaxArray(raw);
+        const usedLabels = labels.length === probs.length ? labels : inferLabelsFromOutput(probs.length);
+
+        const predictions = usedLabels
+          .map((label, index) => ({ label, prob: (probs[index] || 0) * 100 }))
+          .sort((a, b) => b.prob - a.prob);
+
+        const top = predictions[0];
+        const topKey = normalizeKey(top.label);
+        const diseaseName = diseaseKnowledge[topKey]?.diseaseName || prettifyLabel(top.label);
+        const isHealthy = topKey === "MS" || topKey === "FS";
+
+        resultTag.textContent = "Concluído";
+        resultTitle.textContent = diseaseName;
+        resultConfidence.textContent = `Confiança estimada: ${top.prob.toFixed(1)}%`;
+        resultSummary.textContent = isHealthy
+          ? "A triagem sugere condição saudável na imagem analisada. Observe o manejo preventivo para manter a planta bem desenvolvida."
+          : `A predição indica maior compatibilidade com ${diseaseName.toLowerCase()}. Analise também a descrição abaixo para contextualizar o resultado.`;
+
+        renderBars(predictions.slice(0, 6));
+        renderDiagnosis(top.label, top.prob);
+      } catch (error) {
+        console.error(error);
+        resultTag.textContent = "Erro";
+        resultTitle.textContent = "Não foi possível analisar a imagem";
+        resultConfidence.textContent = "Verifique se o modelo foi exportado corretamente em TensorFlow.js.";
+        resultSummary.textContent = error?.message || "Ocorreu um problema durante o processamento. Confira o console do navegador e confirme o formato do modelo.";
+        diagnosisCards.innerHTML = `
+          <div class="diagnosis-card">
+            <strong>Possíveis causas</strong>
+            <span class="muted">Modelo incompatível, dimensão de entrada diferente da esperada, arquivo ausente, pesos não encontrados ou classes fora da ordem do treinamento.</span>
+          </div>
+        `;
+      } finally {
+        analyzeBtn.disabled = false;
+        analyzeBtn.textContent = "Analisar planta";
+      }
+    }
+
+    function clearAll() {
+      imageInput.value = "";
+      plantName.value = "";
+      symptoms.value = "";
+      capturePart.value = "Folha";
+      analysisGoal.value = "Triagem geral";
+      currentFile = null;
+
+      if (currentImageURL) URL.revokeObjectURL(currentImageURL);
+      currentImageURL = null;
+
+      previewImage.removeAttribute("src");
+      previewWrap.classList.remove("active");
+      uploadContent.style.display = "block";
+
+      fileName.textContent = "Arquivo: —";
+      fileSize.textContent = "Tamanho: —";
+      fileDim.textContent = "Dimensões: —";
+      fileType.textContent = "Formato: —";
+
+      resultTag.textContent = "Aguardando envio";
+      resultTitle.textContent = "Nenhuma análise realizada";
+      resultConfidence.textContent = "Envie uma imagem e clique em “Analisar planta”.";
+      resultSummary.textContent = "O sistema exibirá aqui o nome provável da doença ou condição detectada, junto com um resumo da observação visual.";
+      barsContainer.innerHTML = "";
+      diagnosisCards.innerHTML = `
+        <div class="diagnosis-card">
+          <strong>Descrição inicial</strong>
+          <span class="muted">A descrição técnica da planta analisada aparecerá aqui após o processamento.</span>
+        </div>
+      `;
+
+      updateSystemReadiness();
+    }
+
+    function runSelfTests() {
+      console.assert(normalizeKey("MS") === "MS", "Teste falhou: MS precisa mapear para MS.");
+      console.assert(normalizeKey("FVM") === "FVM", "Teste falhou: FVM precisa mapear para FVM.");
+      console.assert(diseaseKnowledge.MFC.diseaseName === "Ferrugem comum do milho", "Teste falhou: MFC precisa mostrar o nome correto.");
+      console.assert(bytesToSize(1024) === "1.00 KB", "Teste falhou: bytesToSize(1024) deve ser 1.00 KB.");
+      console.assert(Array.isArray(inferLabelsFromOutput(4)) && inferLabelsFromOutput(4).length === 4, "Teste falhou: inferLabelsFromOutput precisa retornar 4 rótulos.");
+    }
+
+    analyzeBtn.addEventListener("click", runAnalysis);
+    clearBtn.addEventListener("click", clearAll);
+
+    updateSystemReadiness();
+    runSelfTests();
+    tryLoadModel();
+  </script>
+</body>
+</html>
